@@ -735,8 +735,6 @@ fn main() -> eframe::Result {
         "WakeCycle — Persistent Alarm",
         native_options,
         Box::new(move |creation_context| {
-            creation_context
-                .egui_ctx;
             apply_visual_theme(&creation_context.egui_ctx);
             Ok(Box::new(WakeCycleApp::new(
                 Arc::clone(&shared),
