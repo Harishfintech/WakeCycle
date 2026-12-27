@@ -191,161 +191,367 @@ impl eframe::App for WakeCycleApp {
             .unwrap_or_else(|p| p.into_inner())
             .clone();
 
+        let accent = egui::Color32::from_rgb(94, 224, 196);
+        let muted = egui::Color32::from_rgb(157, 174, 194);
+        let card_fill = egui::Color32::from_rgb(24, 35, 54);
+        let card_stroke = egui::Color32::from_rgb(43, 60, 83);
+
         egui::CentralPanel::default().show(ctx, |ui| {
-            ui.add_space(12.0);
+            egui::ScrollArea::vertical()
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    ui.add_space(16.0);
 
-            ui.horizontal(|ui| {
-                ui.heading("WakeCycle");
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(egui::RichText::new("RUST DESKTOP ALARM").small().weak());
-                });
-            });
-            ui.label("A little harder to sleep through.");
-
-            ui.add_space(18.0);
-            egui::Frame::group(ui.style()).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.label(egui::RichText::new(now.format("%A, %d %B %Y").to_string()).weak());
-                ui.add_space(2.0);
-                ui.heading(
-                    egui::RichText::new(now.format("%I:%M:%S %p").to_string()).size(38.0),
-                );
-                ui.label("Your local time");
-            });
-
-            ui.add_space(16.0);
-            ui.heading("Set your alarm");
-            ui.label("Use 24-hour time. Example: 06:45 or 21:10.");
-            ui.add_space(8.0);
-
-            ui.horizontal(|ui| {
-                ui.label("Alarm time");
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.alarm_input)
-                        .desired_width(100.0)
-                        .hint_text("HH:MM"),
-                );
-            });
-
-            egui::ComboBox::from_label("Repeat interval")
-                .selected_text(format!("Every {} minutes", self.repeat_minutes))
-                .show_ui(ui, |ui| {
-                    for minutes in [1, 3, 5, 10, 15] {
-                        ui.selectable_value(
-                            &mut self.repeat_minutes,
-                            minutes,
-                            format!("{} minute(s)", minutes),
-                        );
-                    }
-                });
-
-            ui.add_space(6.0);
-            ui.label(
-                egui::RichText::new(
-                    "Each alert plays for about 18 seconds. The next alert uses a different ringtone.",
-                )
-                .small()
-                .weak(),
-            );
-
-            if let Some(message) = &self.validation_message {
-                ui.add_space(6.0);
-                ui.colored_label(egui::Color32::LIGHT_RED, message);
-            }
-
-            ui.add_space(12.0);
-            if snapshot.alarm_active {
-                let width = ui.available_width();
-                if ui
-                    .add_sized(
-                        [width, 46.0],
-                        egui::Button::new(
-                            egui::RichText::new("STOP ALARM")
+                    // Header
+                    ui.horizontal(|ui| {
+                        ui.heading(
+                            egui::RichText::new("◷  WakeCycle")
+                                .size(25.0)
                                 .strong()
-                                .size(17.0),
+                                .color(accent),
+                        );
+                        ui.with_layout(
+                            egui::Layout::right_to_left(egui::Align::Center),
+                            |ui| {
+                                ui.label(
+                                    egui::RichText::new("PERSISTENT ALARM")
+                                        .size(10.0)
+                                        .strong()
+                                        .color(muted),
+                                );
+                            },
+                        );
+                    });
+                    ui.label(
+                        egui::RichText::new("A calmer way to wake up. A harder one to sleep through.")
+                            .size(12.0)
+                            .color(muted),
+                    );
+
+                    ui.add_space(18.0);
+
+                    // Live clock card
+                    egui::Frame::group(ui.style())
+                        .fill(card_fill)
+                        .stroke(egui::Stroke::new(1.0, card_stroke))
+                        .show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    egui::RichText::new("YOUR LOCAL TIME")
+                                        .size(11.0)
+                                        .strong()
+                                        .color(muted),
+                                );
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        ui.colored_label(accent, "● LIVE");
+                                    },
+                                );
+                            });
+                            ui.add_space(5.0);
+                            ui.heading(
+                                egui::RichText::new(now.format("%I:%M:%S %p").to_string())
+                                    .size(42.0)
+                                    .strong()
+                                    .monospace()
+                                    .color(egui::Color32::from_rgb(241, 246, 252)),
+                            );
+                            ui.label(
+                                egui::RichText::new(now.format("%A, %d %B %Y").to_string())
+                                    .size(12.0)
+                                    .color(muted),
+                            );
+                        });
+
+                    ui.add_space(18.0);
+
+                    // Alarm setup
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            egui::RichText::new("01")
+                                .size(12.0)
+                                .strong()
+                                .color(accent),
+                        );
+                        ui.heading(egui::RichText::new("Set your alarm").size(18.0).strong());
+                    });
+                    ui.label(
+                        egui::RichText::new("Choose when to wake up and how often to repeat.")
+                            .size(12.0)
+                            .color(muted),
+                    );
+                    ui.add_space(10.0);
+
+                    egui::Frame::group(ui.style())
+                        .fill(egui::Color32::from_rgb(19, 29, 46))
+                        .stroke(egui::Stroke::new(1.0, card_stroke))
+                        .show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.horizontal(|ui| {
+                                ui.vertical(|ui| {
+                                    ui.label(
+                                        egui::RichText::new("ALARM TIME")
+                                            .size(10.0)
+                                            .strong()
+                                            .color(muted),
+                                    );
+                                    ui.add(
+                                        egui::TextEdit::singleline(&mut self.alarm_input)
+                                            .desired_width(118.0)
+                                            .hint_text("HH:MM")
+                                            .font(egui::TextStyle::Heading),
+                                    );
+                                });
+                                ui.add_space(12.0);
+                                ui.vertical(|ui| {
+                                    ui.label(
+                                        egui::RichText::new("REPEAT EVERY")
+                                            .size(10.0)
+                                            .strong()
+                                            .color(muted),
+                                    );
+                                    egui::ComboBox::from_label("")
+                                        .selected_text(format!("{} minutes", self.repeat_minutes))
+                                        .width(138.0)
+                                        .show_ui(ui, |ui| {
+                                            for minutes in [1, 3, 5, 10, 15] {
+                                                ui.selectable_value(
+                                                    &mut self.repeat_minutes,
+                                                    minutes,
+                                                    format!("{} minute(s)", minutes),
+                                                );
+                                            }
+                                        });
+                                });
+                            });
+                            ui.add_space(7.0);
+                            ui.label(
+                                egui::RichText::new(
+                                    "Each ringtone plays for about 18 seconds. The melody changes on every repeat.",
+                                )
+                                .size(11.0)
+                                .color(muted),
+                            );
+                        });
+
+                    if let Some(message) = &self.validation_message {
+                        ui.add_space(8.0);
+                        ui.colored_label(egui::Color32::from_rgb(255, 133, 133), message);
+                    }
+
+                    ui.add_space(12.0);
+
+                    // Primary action
+                    let action_width = ui.available_width();
+                    if snapshot.alarm_active {
+                        if ui
+                            .add_sized(
+                                [action_width, 50.0],
+                                egui::Button::new(
+                                    egui::RichText::new("■   STOP ALARM")
+                                        .size(16.0)
+                                        .strong(),
+                                )
+                                .fill(egui::Color32::from_rgb(190, 65, 76))
+                                .stroke(egui::Stroke::new(
+                                    1.0,
+                                    egui::Color32::from_rgb(221, 103, 112),
+                                )),
+                            )
+                            .clicked()
+                        {
+                            self.stop_alarm();
+                        }
+                    } else {
+                        let label = if snapshot.enabled {
+                            "↻   UPDATE ALARM"
+                        } else {
+                            "＋   SET ALARM"
+                        };
+                        if ui
+                            .add_sized(
+                                [action_width, 50.0],
+                                egui::Button::new(
+                                    egui::RichText::new(label).size(16.0).strong(),
+                                )
+                                .fill(egui::Color32::from_rgb(37, 154, 133))
+                                .stroke(egui::Stroke::new(1.0, accent)),
+                            )
+                            .clicked()
+                        {
+                            self.arm_alarm();
+                        }
+                    }
+
+                    ui.add_space(20.0);
+
+                    // Status card
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            egui::RichText::new("02")
+                                .size(12.0)
+                                .strong()
+                                .color(accent),
+                        );
+                        ui.heading(egui::RichText::new("Alarm status").size(18.0).strong());
+                    });
+                    ui.add_space(9.0);
+
+                    egui::Frame::group(ui.style())
+                        .fill(card_fill)
+                        .stroke(egui::Stroke::new(1.0, card_stroke))
+                        .show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+
+                            if snapshot.alarm_active {
+                                ui.colored_label(
+                                    egui::Color32::from_rgb(255, 119, 129),
+                                    egui::RichText::new("●  RINGING NOW")
+                                        .size(13.0)
+                                        .strong(),
+                                );
+                                if let Some(tone) = snapshot.current_tone {
+                                    ui.label(format!(
+                                        "Playing {}  ·  Alert #{}",
+                                        RINGTONE_NAMES[tone], snapshot.rings_started
+                                    ));
+                                }
+                                if let Some(next_ring) = snapshot.next_ring_at {
+                                    ui.label(format!(
+                                        "Next ringtone in {}",
+                                        format_countdown(next_ring - now_timestamp)
+                                    ));
+                                }
+                                ui.label(
+                                    egui::RichText::new("Open this window and press Stop to silence the alarm.")
+                                        .size(11.0)
+                                        .color(muted),
+                                );
+                            } else if snapshot.enabled {
+                                ui.colored_label(
+                                    accent,
+                                    egui::RichText::new("●  ALARM IS ARMED")
+                                        .size(13.0)
+                                        .strong(),
+                                );
+                                if let Some(next_alarm) = snapshot.next_alarm_at {
+                                    ui.label(format!(
+                                        "Next alarm · {}",
+                                        format_local_timestamp(next_alarm)
+                                    ));
+                                    ui.label(
+                                        egui::RichText::new(format!(
+                                            "Starts in {}",
+                                            format_countdown(next_alarm - now_timestamp)
+                                        ))
+                                        .size(16.0)
+                                        .strong(),
+                                    );
+                                }
+                            } else {
+                                ui.colored_label(
+                                    muted,
+                                    egui::RichText::new("○  NO ACTIVE ALARM")
+                                        .size(13.0)
+                                        .strong(),
+                                );
+                                ui.label("Your next wake-up will appear here.");
+                            }
+                            ui.add_space(4.0);
+                            ui.label(
+                                egui::RichText::new(&snapshot.status)
+                                    .size(11.0)
+                                    .color(muted),
+                            );
+                        });
+
+                    ui.add_space(14.0);
+
+                    // Sound engine and ringtone overview
+                    egui::Frame::group(ui.style())
+                        .fill(egui::Color32::from_rgb(19, 29, 46))
+                        .stroke(egui::Stroke::new(1.0, card_stroke))
+                        .show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    egui::RichText::new("SOUND ENGINE")
+                                        .size(10.0)
+                                        .strong()
+                                        .color(muted),
+                                );
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        let sound_color = if snapshot.sound_status == "Ready" {
+                                            accent
+                                        } else {
+                                            egui::Color32::from_rgb(255, 190, 110)
+                                        };
+                                        ui.colored_label(
+                                            sound_color,
+                                            format!("●  {}", snapshot.sound_status),
+                                        );
+                                    },
+                                );
+                            });
+                            ui.add_space(5.0);
+                            ui.label(
+                                egui::RichText::new(
+                                    "Five original tones rotate automatically",
+                                )
+                                .size(11.0)
+                                .color(muted),
+                            );
+                            ui.horizontal_wrapped(|ui| {
+                                for name in RINGTONE_NAMES {
+                                    ui.label(
+                                        egui::RichText::new(format!("  {}  ", name))
+                                            .size(10.0)
+                                            .color(egui::Color32::from_rgb(199, 216, 232)),
+                                    );
+                                }
+                            });
+                        });
+
+                    ui.add_space(14.0);
+                    ui.separator();
+                    ui.add_space(5.0);
+                    ui.label(
+                        egui::RichText::new(
+                            "Tip: minimizing WakeCycle is fine. Keep the app open and your computer awake so alarms can fire.",
                         )
-                        .fill(egui::Color32::from_rgb(170, 48, 55)),
-                    )
-                    .clicked()
-                {
-                    self.stop_alarm();
-                }
-            } else {
-                let width = ui.available_width();
-                let label = if snapshot.enabled {
-                    "Update alarm"
-                } else {
-                    "Set alarm"
-                };
-                if ui
-                    .add_sized([width, 44.0], egui::Button::new(egui::RichText::new(label).strong()))
-                    .clicked()
-                {
-                    self.arm_alarm();
-                }
-            }
-
-            ui.add_space(18.0);
-            ui.heading("Alarm status");
-            egui::Frame::group(ui.style()).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                if snapshot.alarm_active {
-                    ui.colored_label(
-                        egui::Color32::from_rgb(255, 105, 105),
-                        egui::RichText::new("●  ALARM ACTIVE").strong(),
+                        .size(10.0)
+                        .color(muted),
                     );
-                    if let Some(tone) = snapshot.current_tone {
-                        ui.label(format!(
-                            "Last ringtone: {}  •  Alert #{}",
-                            RINGTONE_NAMES[tone], snapshot.rings_started
-                        ));
-                    }
-                    if let Some(next_ring) = snapshot.next_ring_at {
-                        ui.label(format!(
-                            "Next alert in {}",
-                            format_countdown(next_ring - now_timestamp)
-                        ));
-                    }
-                } else if snapshot.enabled {
-                    ui.colored_label(
-                        egui::Color32::from_rgb(115, 205, 155),
-                        egui::RichText::new("●  ALARM ARMED").strong(),
-                    );
-                    if let Some(next_alarm) = snapshot.next_alarm_at {
-                        ui.label(format!("Next alarm: {}", format_local_timestamp(next_alarm)));
-                        ui.label(format!(
-                            "Starts in {}",
-                            format_countdown(next_alarm - now_timestamp)
-                        ));
-                    }
-                } else {
-                    ui.colored_label(egui::Color32::GRAY, "○  NO ACTIVE ALARM");
-                }
-                ui.add_space(4.0);
-                ui.label(&snapshot.status);
-            });
-
-            ui.add_space(12.0);
-            ui.horizontal(|ui| {
-                ui.label("Sound engine:");
-                ui.label(&snapshot.sound_status);
-            });
-            ui.label(
-                egui::RichText::new("5 built-in tones rotate automatically: Aurora, Pulse, Sunrise, Orbit and Spark.")
-                    .small()
-                    .weak(),
-            );
-            ui.add_space(8.0);
-            ui.separator();
-            ui.label(
-                egui::RichText::new(
-                    "Keep WakeCycle running. Minimizing the window is fine; closing the app or putting the computer to sleep can stop alarms.",
-                )
-                .small()
-                .weak(),
-            );
+                    ui.add_space(12.0);
+                });
         });
     }
+}
+
+fn apply_visual_theme(ctx: &egui::Context) {
+    let mut visuals = egui::Visuals::dark();
+    visuals.panel_fill = egui::Color32::from_rgb(13, 20, 34);
+    visuals.window_fill = egui::Color32::from_rgb(19, 29, 46);
+    visuals.extreme_bg_color = egui::Color32::from_rgb(12, 18, 30);
+    visuals.faint_bg_color = egui::Color32::from_rgb(31, 45, 66);
+    visuals.selection.bg_fill = egui::Color32::from_rgb(37, 154, 133);
+    visuals.widgets.noninteractive.bg_fill = egui::Color32::from_rgb(24, 35, 54);
+    visuals.widgets.noninteractive.fg_stroke =
+        egui::Stroke::new(1.0, egui::Color32::from_rgb(229, 237, 247));
+    visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(31, 47, 68);
+    visuals.widgets.inactive.fg_stroke =
+        egui::Stroke::new(1.0, egui::Color32::from_rgb(225, 235, 245));
+    visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(44, 69, 91);
+    visuals.widgets.hovered.fg_stroke =
+        egui::Stroke::new(1.0, egui::Color32::WHITE);
+    visuals.widgets.active.bg_fill = egui::Color32::from_rgb(37, 154, 133);
+    visuals.widgets.active.fg_stroke =
+        egui::Stroke::new(1.0, egui::Color32::WHITE);
+    ctx.set_visuals(visuals);
 }
 
 fn next_alarm_epoch(now: DateTime<Local>, target_time: NaiveTime) -> Option<i64> {
@@ -530,8 +736,8 @@ fn main() -> eframe::Result {
         native_options,
         Box::new(move |creation_context| {
             creation_context
-                .egui_ctx
-                .set_visuals(egui::Visuals::dark());
+                .egui_ctx;
+            apply_visual_theme(&creation_context.egui_ctx);
             Ok(Box::new(WakeCycleApp::new(
                 Arc::clone(&shared),
                 audio_tx.clone(),
